@@ -580,6 +580,34 @@
     let allFeatures = [];
     let loadedProvinces = new Set();
     
+    function getRegionStyle(adcode) {
+      if (discoveredRegions.has(adcode)) {
+        if (adcode === currentHighlightedAdcode) {
+          return {
+            fillColor: '#10B981',
+            fillOpacity: 0.6,
+            weight: 5,
+            color: '#EAB308',
+            opacity: 1
+          };
+        }
+        return {
+          fillColor: '#10B981',
+          fillOpacity: 0.5,
+          weight: 3,
+          color: '#059669',
+          opacity: 1
+        };
+      }
+      return {
+        fillColor: '#94a3b8',
+        fillOpacity: 0.4,
+        weight: 1.5,
+        color: '#64748b',
+        opacity: 0.8
+      };
+    }
+    
     const regionInput = document.getElementById('region-input');
     const submitBtn = document.getElementById('submit-btn');
     const hintBtn = document.getElementById('hint-btn');
@@ -631,13 +659,7 @@
         
         geoJsonLayer = L.geoJSON(chinaGeoJson, {
           style: function(feature) {
-            return {
-              fillColor: '#94a3b8',
-              fillOpacity: 0.4,
-              weight: 1.5,
-              color: '#64748b',
-              opacity: 0.8
-            };
+            return getRegionStyle(feature.properties.adcode);
           },
           onEachFeature: function(feature, layer) {
             const adcode = feature.properties.adcode;
@@ -663,7 +685,7 @@
                 const adcode = layer.feature.properties.adcode;
                 
                 if (!discoveredRegions.has(adcode) && adcode !== currentHighlightedAdcode) {
-                  geoJsonLayer.resetStyle(layer);
+                  layer.setStyle(getRegionStyle(adcode));
                 }
               }
             });
@@ -756,23 +778,7 @@
           
           L.geoJSON(provinceGeoJson, {
             style: function(feature) {
-              const adcode = feature.properties.adcode;
-              if (discoveredRegions.has(adcode)) {
-                return {
-                  fillColor: '#10B981',
-                  fillOpacity: 0.5,
-                  weight: 3,
-                  color: '#059669',
-                  opacity: 1
-                };
-              }
-              return {
-                fillColor: '#94a3b8',
-                fillOpacity: 0.4,
-                weight: 1.5,
-                color: '#64748b',
-                opacity: 0.8
-              };
+              return getRegionStyle(feature.properties.adcode);
             },
             onEachFeature: function(feature, layer) {
               const adcode = feature.properties.adcode;
@@ -798,23 +804,7 @@
                   const adcode = layer.feature.properties.adcode;
                   
                   if (!discoveredRegions.has(adcode) && adcode !== currentHighlightedAdcode) {
-                    if (discoveredRegions.has(adcode)) {
-                      layer.setStyle({
-                        fillColor: '#10B981',
-                        fillOpacity: 0.5,
-                        weight: 3,
-                        color: '#059669',
-                        opacity: 1
-                      });
-                    } else {
-                      layer.setStyle({
-                        fillColor: '#94a3b8',
-                        fillOpacity: 0.4,
-                        weight: 1.5,
-                        color: '#64748b',
-                        opacity: 0.8
-                      });
-                    }
+                    layer.setStyle(getRegionStyle(adcode));
                   }
                 }
               });
@@ -885,13 +875,7 @@
     function highlightDiscoveredRegion(adcode) {
       const featureData = allFeatures.find(f => f.adcode == adcode);
       if (featureData && featureData.layer) {
-        featureData.layer.setStyle({
-          fillColor: '#10B981',
-          fillOpacity: 0.5,
-          weight: 3,
-          color: '#059669',
-          opacity: 1
-        });
+        featureData.layer.setStyle(getRegionStyle(adcode));
         
         const bounds = featureData.layer.getBounds();
         map.fitBounds(bounds, {
@@ -905,23 +889,7 @@
       if (currentHighlightedAdcode && currentHighlightedAdcode !== adcode) {
         const prevFeature = allFeatures.find(f => f.adcode == currentHighlightedAdcode);
         if (prevFeature && prevFeature.layer) {
-          if (discoveredRegions.has(currentHighlightedAdcode)) {
-            prevFeature.layer.setStyle({
-              fillColor: '#10B981',
-              fillOpacity: 0.5,
-              weight: 3,
-              color: '#059669',
-              opacity: 1
-            });
-          } else {
-            prevFeature.layer.setStyle({
-              fillColor: '#94a3b8',
-              fillOpacity: 0.4,
-              weight: 1.5,
-              color: '#64748b',
-              opacity: 0.8
-            });
-          }
+          prevFeature.layer.setStyle(getRegionStyle(currentHighlightedAdcode));
         }
       }
       
@@ -929,13 +897,7 @@
       
       const featureData = allFeatures.find(f => f.adcode == adcode);
       if (featureData && featureData.layer) {
-        featureData.layer.setStyle({
-          fillColor: '#EAB308',
-          fillOpacity: 0.6,
-          weight: 4,
-          color: '#CA8A04',
-          opacity: 1
-        });
+        featureData.layer.setStyle(getRegionStyle(adcode));
       }
     }
     
