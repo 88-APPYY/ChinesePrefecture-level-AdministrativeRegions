@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>中国地级行政区识别挑战</title>
+  <!-- 引入外部资源 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <!-- Tailwind 配置 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#1E40AF', // 深蓝主色调
+            secondary: '#3B82F6', // 亮蓝辅助色
+            accent: '#60A5FA', // 浅蓝色强调
+            success: '#10B981', // 成功绿色
+            neutral: '#F3F4F6', // 中性背景色
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          boxShadow: {
+            'card': '0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.03)',
+            'card-hover': '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
+          }
+        },
+      }
+    }
+  </script>
+  
+  <!-- 自定义工具类 -->
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .text-shadow {
+        text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      }
+      .transition-transform-opacity {
+        transition-property: transform, opacity;
+      }
+      .region-hover {
+        @apply transition-all duration-300 hover:fill-accent/20 cursor-pointer;
+      }
+      .region-discovered {
+        @apply fill-success/40 stroke-success stroke-2 transition-all duration-700;
+      }
+      .pulse-animation {
+        animation: pulse 1.5s infinite;
+      }
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.7; }
+      }
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 to-slate-100 min-h-screen font-sans text-slate-800">
+  <!-- 页面容器 -->
+  <div class="container mx-auto px-4 py-8 max-w-7xl">
+    
+    <!-- 头部标题区域 -->
+    <header class="text-center mb-8">
+      <h1 class="text-[clamp(1.8rem,5vw,3rem)] font-bold text-primary mb-3 text-shadow">
+        中国地级行政区识别挑战
+      </h1>
+      <p class="text-slate-600 text-lg max-w-2xl mx-auto">
+        测试你的地理知识！输入中国地级行政区名称（包括地级市、直辖市、特别行政区和省级直辖县），
+        正确识别后地图将高亮显示该区域。
+      </p>
+    </header>
+    
+    <!-- 进度统计卡片 -->
+    <div class="bg-white rounded-2xl shadow-card p-6 mb-8 transform transition-all duration-300 hover:shadow-card-hover">
+      <div class="flex flex-col md:flex-row justify-between items-center">
+        <div class="mb-4 md:mb-0">
+          <h2 class="text-xl font-semibold text-slate-800">识别进度</h2>
+          <p class="text-slate-500">已发现 <span id="correct-count" class="font-medium text-success">0</span> 个行政区</p>
+        </div>
+        
+        <div class="flex space-x-8">
+          <div class="text-center">
+            <div class="text-3xl font-bold text-success" id="correct-display">0</div>
+            <div class="text-sm text-slate-500">已正确</div>
+          </div>
+          <div class="text-center">
+            <div class="text-3xl font-bold text-amber-500" id="remaining-display">389</div>
+            <div class="text-sm text-slate-500">剩余</div>
+          </div>
+          <div class="text-center">
+            <div class="text-3xl font-bold text-slate-700">389</div>
+            <div class="text-sm text-slate-500">总数</div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 进度条 -->
+      <div class="mt-6 h-3 bg-slate-100 rounded-full overflow-hidden">
+        <div id="progress-bar" class="h-full bg-success transition-all duration-1000 ease-out" style="width: 0%"></div>
+      </div>
+    </div>
+    
+    <!-- 输入区域 -->
+    <div class="bg-white rounded-2xl shadow-card p-6 mb-8 transform transition-all duration-300 hover:shadow-card-hover">
+      <h2 class="text-xl font-semibold text-slate-800 mb-4">输入行政区名称</h2>
+      
+      <div class="flex flex-col sm:flex-row gap-4 mb-4">
+        <input 
+          type="text" 
+          id="region-input" 
+          placeholder="例如：北京市、上海市、广州市..." 
+          class="flex-grow px-5 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all duration-300"
+          autocomplete="off"
+        >
+        <button 
+          id="submit-btn" 
+          class="bg-primary hover:bg-primary/90 text-white font-medium py-3 px-6 rounded-xl transition-all duration-300 transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2"
+        >
+          <i class="fa fa-search"></i> 识别
+        </button>
+        <button 
+          id="hint-btn" 
+          class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-3 px-6 rounded-xl transition-all duration-300 flex items-center justify-center gap-2"
+        >
+          <i class="fa fa-lightbulb-o"></i> 提示
+        </button>
+      </div>
+      
+      <!-- 消息提示区 -->
+      <div id="message-area" class="hidden p-4 rounded-xl transition-all duration-300"></div>
+    </div>
+    
+    <!-- 地图区域 -->
+    <div class="bg-white rounded-2xl shadow-card p-4 md:p-6 mb-8">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-xl font-semibold text-slate-800">中国地图</h2>
+        <div class="flex items-center gap-4">
+          <div class="flex items-center text-sm">
+            <span class="w-4 h-4 inline-block bg-success/40 border border-success rounded-sm mr-2"></span>
+            <span>已发现</span>
+          </div>
+          <div class="flex items-center text-sm">
+            <span class="w-4 h-4 inline-block bg-transparent border border-slate-300 rounded-sm mr-2"></span>
+            <span>未发现</span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 地图容器 -->
+      <div class="relative w-full overflow-hidden rounded-xl bg-slate-50" style="height: 600px;">
+        <!-- 中国地图 SVG -->
+        <svg id="china-map" viewBox="0 0 1000 800" class="w-full h-full">
+          <!-- 地图加载提示 -->
+          <g id="map-loading">
+            <rect width="1000" height="800" fill="white" opacity="0.8"/>
+            <text x="500" y="400" text-anchor="middle" fill="#1E40AF" font-size="20">加载地图中...</text>
+            <circle cx="500" cy="360" r="20" fill="none" stroke="#1E40AF" stroke-width="2">
+              <animate attributeName="r" from="15" to="25" dur="1.5s" repeatCount="indefinite"/>
+              <animate attributeName="opacity" from="1" to="0" dur="1.5s" repeatCount="indefinite"/>
+            </circle>
+          </g>
+          
+          <!-- 中国地图路径 - 简化示例，实际应用需完整数据 -->
+          <g id="regions">
+            <!-- 北京市 -->
+            <path 
+              id="beijing" 
+              class="region" 
+              d="M540,250 L560,250 L560,270 L540,270 Z" 
+              data-name="北京市" 
+              fill="transparent" 
+              stroke="#CBD5E1" 
+              stroke-width="1.5"
+            />
+            
+            <!-- 上海市 -->
+            <path 
+              id="shanghai" 
+              class="region" 
+              d="M650,380 L670,380 L670,400 L650,400 Z" 
+              data-name="上海市" 
+              fill="transparent" 
+              stroke="#CBD5E1" 
+              stroke-width="1.5"
+            />
+            
+            <!-- 广东省 - 简化 -->
+            <path 
+              id="guangdong" 
+              class="region" 
+              d="M600,500 L650,500 L650,550 L600,550 Z" 
+              data-name="广东省" 
+              fill="transparent" 
+              stroke="#CBD5E1" 
+              stroke-width="1.5"
+            />
+            
+            <!-- 广州市 -->
+            <path 
+              id="guangzhou" 
+              class="region" 
+              d="M610,510 L625,510 L625,525 L610,525 Z" 
+              data-name="广州市" 
+              fill="transparent" 
+              stroke="#CBD5E1" 
+              stroke-width="1.5"
+            />
+            
+            <!-- 其他地区路径将在这里继续添加 -->
+          </g>
+        </svg>
+        
+        <!-- 地图交互提示 -->
+        <div class="absolute bottom-4 left-4 bg-white/90 backdrop-blur-sm px-3 py-2 rounded-lg shadow-md text-sm text-slate-600">
+          <i class="fa fa-info-circle text-primary mr-1"></i> 点击区域可查看名称
+        </div>
+      </div>
+    </div>
+    
+    <!-- 已发现列表 -->
+    <div class="bg-white rounded-2xl shadow-card p-6">
+      <h2 class="text-xl font-semibold text-slate-800 mb-4">已发现的行政区</h2>
+      
+      <div id="discovered-list" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-3 bg-slate-50 rounded-xl">
+        <div class="text-slate-400 italic w-full text-center py-6">
+          开始识别行政区，已发现的将显示在这里
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 完成挑战弹窗 -->
+  <div id="completion-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 hidden">
+    <div class="bg-white rounded-3xl p-8 max-w-md w-full mx-4 transform transition-all duration-500 scale-90 opacity-0" id="modal-content">
+      <div class="text-center">
+        <div class="text-6xl text-yellow-500 mb-6 pulse-animation">
+          <i class="fa fa-trophy"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800 mb-3">恭喜完成挑战！</h2>
+        <p class="text-slate-600 mb-8">你已成功识别中国所有389个地级行政区，地理知识非常出色！</p>
+        <button id="restart-btn" class="bg-primary hover:bg-primary/90 text-white font-medium py-3 px-8 rounded-xl transition-all duration-300 transform hover:scale-105 active:scale-95 w-full">
+          <i class="fa fa-refresh mr-2"></i> 重新挑战
+        </button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 页脚 -->
+  <footer class="bg-slate-800 text-white py-6 mt-12">
+    <div class="container mx-auto px-4 text-center text-slate-300 text-sm">
+      <p>© 2023 中国地级行政区识别挑战 | 地理知识互动学习工具</p>
+    </div>
+  </footer>
+
+  <script>
+    // 全局变量
+    let correctCount = 0;
+    const totalCount = 389;
+    const discoveredRegions = new Set();
+    
+    // 模拟的行政区数据 - 实际应用需包含389个完整数据
+    // 格式: { id: "svg中的id", name: "行政区名称" }
+    const regionsData = [
+      { id: "beijing", name: "北京市" },
+      { id: "shanghai", name: "上海市" },
+      { id: "guangzhou", name: "广州市" },
+      { id: "shenzhen", name: "深圳市" },
+      { id: "tianjin", name: "天津市" },
+      { id: "chongqing", name: "重庆市" },
+      { id: "hongkong", name: "香港特别行政区" },
+      { id: "macau", name: "澳门特别行政区" },
+      // ... 其他381个地区
+    ];
+    
+    // DOM元素
+    const regionInput = document.getElementById('region-input');
+    const submitBtn = document.getElementById('submit-btn');
+    const hintBtn = document.getElementById('hint-btn');
+    const messageArea = document.getElementById('message-area');
+    const correctCountEl = document.getElementById('correct-count');
+    const correctDisplay = document.getElementById('correct-display');
+    const remainingDisplay = document.getElementById('remaining-display');
+    const progressBar = document.getElementById('progress-bar');
+    const discoveredList = document.getElementById('discovered-list');
+    const completionModal = document.getElementById('completion-modal');
+    const modalContent = document.getElementById('modal-content');
+    const restartBtn = document.getElementById('restart-btn');
+    const mapLoading = document.getElementById('map-loading');
+    
+    // 初始化
+    function init() {
+      // 模拟地图加载
+      setTimeout(() => {
+        mapLoading.querySelector('rect').setAttribute('opacity', '0');
+        mapLoading.querySelector('text').setAttribute('opacity', '0');
+        mapLoading.querySelector('circle').setAttribute('opacity', '0');
+        
+        setTimeout(() => {
+          mapLoading.style.display = 'none';
+          // 为所有地区添加悬停效果
+          document.querySelectorAll('.region').forEach(region => {
+            region.classList.add('region-hover');
+            region.addEventListener('click', () => {
+              const regionName = region.getAttribute('data-name');
+              showMessage(`这是 ${regionName}`, 'info');
+              regionInput.value = regionName;
+              regionInput.focus();
+            });
+          });
+        }, 500);
+      }, 1500);
+      
+      // 事件监听
+      submitBtn.addEventListener('click', checkRegion);
+      regionInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') checkRegion();
+      });
+      hintBtn.addEventListener('click', showHint);
+      restartBtn.addEventListener('click', restartGame);
+    }
+    
+    // 检查输入的行政区
+    function checkRegion() {
+      const inputValue = regionInput.value.trim();
+      
+      if (!inputValue) {
+        showMessage('请输入行政区名称', 'warning');
+        return;
+      }
+      
+      // 查找匹配的行政区（考虑不同的输入格式）
+      const matchedRegion = regionsData.find(region => {
+        const name = region.name;
+        // 精确匹配或去除"市"字匹配
+        return name === inputValue || 
+               name.replace(/市|特别行政区/, '') === inputValue ||
+               inputValue.replace(/市|特别行政区/, '') === name.replace(/市|特别行政区/, '');
+      });
+      
+      if (!matchedRegion) {
+        showMessage(`"${inputValue}" 不是有效的地级行政区名称`, 'error');
+        return;
+      }
+      
+      // 检查是否已经识别过
+      if (discoveredRegions.has(matchedRegion.id)) {
+        showMessage(`"${matchedRegion.name}" 已经识别过了`, 'info');
+        return;
+      }
+      
+      // 识别成功
+      discoveredRegions.add(matchedRegion.id);
+      correctCount++;
+      
+      // 更新UI
+      highlightRegion(matchedRegion.id);
+      updateProgress();
+      addToDiscoveredList(matchedRegion.name);
+      showMessage(`恭喜，正确识别 "${matchedRegion.name}"`, 'success');
+      
+      // 清空输入
+      regionInput.value = '';
+      regionInput.focus();
+      
+      // 检查是否完成所有识别
+      if (correctCount === totalCount) {
+        setTimeout(showCompletionModal, 1000);
+      }
+    }
+    
+    // 高亮显示区域
+    function highlightRegion(regionId) {
+      const region = document.getElementById(regionId);
+      if (region) {
+        region.classList.add('region-discovered');
+        // 添加脉冲动画
+        region.classList.add('pulse-animation');
+        setTimeout(() => {
+          region.classList.remove('pulse-animation');
+        }, 2000);
+      }
+    }
+    
+    // 更新进度统计
+    function updateProgress() {
+      const remainingCount = totalCount - correctCount;
+      const progressPercent = (correctCount / totalCount) * 100;
+      
+      correctCountEl.textContent = correctCount;
+      correctDisplay.textContent = correctCount;
+      remainingDisplay.textContent = remainingCount;
+      progressBar.style.width = `${progressPercent}%`;
+    }
+    
+    // 添加到已发现列表
+    function addToDiscoveredList(regionName) {
+      // 如果是第一个发现的，清除提示文本
+      if (correctCount === 1) {
+        discoveredList.innerHTML = '';
+      }
+      
+      const tag = document.createElement('div');
+      tag.className = 'bg-success/10 text-success px-3 py-1.5 rounded-full text-sm flex items-center transition-all duration-300 hover:bg-success/20';
+      tag.innerHTML = `${regionName} <i class="fa fa-check ml-1.5 text-xs"></i>`;
+      
+      // 添加到列表最前面并添加动画
+      discoveredList.insertBefore(tag, discoveredList.firstChild);
+      tag.style.transform = 'scale(0)';
+      setTimeout(() => {
+        tag.style.transform = 'scale(1)';
+      }, 10);
+      
+      // 滚动到顶部
+      discoveredList.scrollTop = 0;
+    }
+    
+    // 显示消息
+    function showMessage(text, type) {
+      messageArea.textContent = text;
+      messageArea.classList.remove('hidden', 'bg-success/10', 'text-success', 
+                                  'bg-red-50', 'text-red-600', 'bg-amber-50', 
+                                  'text-amber-700', 'bg-blue-50', 'text-blue-700');
+      
+      switch(type) {
+        case 'success':
+          messageArea.classList.add('bg-success/10', 'text-success');
+          break;
+        case 'error':
+          messageArea.classList.add('bg-red-50', 'text-red-600');
+          break;
+        case 'warning':
+          messageArea.classList.add('bg-amber-50', 'text-amber-700');
+          break;
+        case 'info':
+          messageArea.classList.add('bg-blue-50', 'text-blue-700');
+          break;
+      }
+      
+      // 3秒后自动隐藏
+      clearTimeout(window.messageTimeout);
+      window.messageTimeout = setTimeout(() => {
+        messageArea.style.opacity = '0';
+        setTimeout(() => {
+          messageArea.classList.add('hidden');
+          messageArea.style.opacity = '1';
+        }, 300);
+      }, 3000);
+    }
+    
+    // 显示提示
+    function showHint() {
+      // 找到未识别的地区
+      const undiscoveredRegions = regionsData.filter(region => 
+        !discoveredRegions.has(region.id)
+      );
+      
+      if (undiscoveredRegions.length === 0) {
+        showMessage('所有地区都已识别完成！', 'info');
+        return;
+      }
+      
+      // 随机选择一个未识别的地区作为提示
+      const randomIndex = Math.floor(Math.random() * undiscoveredRegions.length);
+      const hintRegion = undiscoveredRegions[randomIndex];
+      
+      // 显示部分隐藏的提示
+      let hintText = hintRegion.name;
+      if (hintText.length > 2) {
+        const firstChar = hintText[0];
+        const lastChar = hintText[hintText.length - 1];
+        const middleLength = hintText.length - 2;
+        const hiddenPart = '*'.repeat(middleLength);
+        hintText = firstChar + hiddenPart + lastChar;
+      }
+      
+      showMessage(`提示：${hintText}`, 'info');
+    }
+    
+    // 显示完成弹窗
+    function showCompletionModal() {
+      completionModal.classList.remove('hidden');
+      // 触发动画
+      setTimeout(() => {
+        modalContent.classList.remove('scale-90', 'opacity-0');
+        modalContent.classList.add('scale-100', 'opacity-100');
+      }, 10);
+    }
+    
+    // 重新开始游戏
+    function restartGame() {
+      // 隐藏弹窗
+      modalContent.classList.remove('scale-100', 'opacity-100');
+      modalContent.classList.add('scale-90', 'opacity-0');
+      
+      setTimeout(() => {
+        completionModal.classList.add('hidden');
+        
+        // 重置游戏状态
+        correctCount = 0;
+        discoveredRegions.clear();
+        
+        // 重置UI
+        updateProgress();
+        discoveredList.innerHTML = `
+          <div class="text-slate-400 italic w-full text-center py-6">
+            开始识别行政区，已发现的将显示在这里
+          </div>
+        `;
+        document.querySelectorAll('.region').forEach(region => {
+          region.classList.remove('region-discovered', 'pulse-animation');
+        });
+        regionInput.value = '';
+        messageArea.classList.add('hidden');
+      }, 300);
+    }
+    
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
